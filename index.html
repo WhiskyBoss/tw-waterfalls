@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台灣瀑布大全 💧 全台瀑布地圖</title>
+<meta name="description" content="台灣瀑布大全：難度、地區、季節篩選，Leaflet 地圖、收藏與造訪清單。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:#eff6ff;color:#1e293b;line-height:1.6}
+header{background:linear-gradient(135deg,#0c4a6e,#0284c7 55%,#059669);color:#fff;padding:34px 18px 26px;text-align:center}
+header h1{margin:0;font-size:clamp(28px,6vw,44px)}header p{margin:8px auto;max-width:760px;opacity:.95}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}.stat{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:8px 16px}.stat b{font-size:22px;display:block}
+main{max-width:1180px;margin:auto;padding:16px}
+.controls{position:sticky;top:0;z-index:500;background:#eff6ff;padding:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+select,input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;background:#fff}
+#map{height:380px;border-radius:18px;border:1px solid #bae6fd;background:#e2e8f0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:16px 0}
+.card{background:#fff;border:1px solid #dbeafe;border-radius:18px;padding:16px;box-shadow:0 4px 18px rgba(2,132,199,.08)}
+.card h3{margin:0 0 6px;font-size:20px;cursor:pointer}
+.badge{display:inline-block;background:#dbeafe;color:#075985;border-radius:999px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+.badge.hard{background:#fee2e2;color:#991b1b}.badge.mid{background:#fef3c7;color:#92400e}.badge.easy{background:#dcfce7;color:#166534}
+.meta{color:#64748b;font-size:14px}.height{font-size:26px;font-weight:800;color:#0284c7}
+section.panel{background:#fff;border-radius:18px;padding:20px;margin:18px 0;border:1px solid #dbeafe}
+#detail{display:none}#detail.show{display:block}
+button{background:#0284c7;color:#fff;border:0;border-radius:12px;padding:9px 16px;font-size:15px;cursor:pointer;margin:4px 4px 0 0}
+button.ghost{background:#fff;color:#0369a1;border:1px solid #7dd3fc}button.on{background:#f59e0b}
+footer{background:#0f172a;color:#cbd5e1;padding:26px 18px;text-align:center;font-size:14px}
+@media(max-width:640px){#map{height:300px}.controls{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<header><h1>💧 台灣瀑布大全</h1><p>從十分簾幕、杉林溪青龍高瀑，到太魯閣白楊水濂洞——依難度、地區與季節挑瀑布。高度與座標為約略參考值，雨季（約 5–9 月）水量通常最豐沛。</p>
+<div class="stats"><div class="stat"><b id="statTotal">–</b>座瀑布</div><div class="stat"><b id="statTall">–</b>最高落差（約）</div><div class="stat"><b id="statFav">0</b>已收藏</div><div class="stat"><b id="statVisited">0</b>已造訪</div></div></header>
+<main>
+<div class="controls">
+<label>難度<select id="diffFilter"><option>全部</option><option>輕鬆</option><option>中等</option><option>挑戰</option><option>溯溪</option></select></label>
+<label>地區<select id="regionFilter"><option>全部</option><option>北</option><option>中</option><option>南</option><option>東</option></select></label>
+<label>季節<select id="seasonFilter"><option>全部</option><option>全年</option><option>雨季</option><option>夏季</option></select></label>
+<label>排序<select id="sortSelect"><option value="default">推薦順序</option><option value="height">高度由高到低</option><option value="name">名稱</option></select></label>
+<label>搜尋<input id="searchInput" type="search" placeholder="搜尋瀑布、縣市、特色…"></label>
+<label>清單<select id="listFilter"><option value="all">全部瀑布</option><option value="fav">⭐ 我的收藏</option><option value="visited">✅ 已造訪</option><option value="todo">📋 待造訪收藏</option></select></label>
+</div>
+<div id="map" aria-label="瀑布地圖">地圖載入中…</div>
+<p id="resultCount" class="meta"></p>
+<div id="list" class="grid"></div>
+<section id="detail" class="panel" aria-live="polite"></section>
+<section class="panel"><h2>⚠️ 瀑布安全提醒</h2><ul>
+<li><b>雨後勿近：</b>大雨後溪水暴漲、落石風險高，颱風與豪雨期間切勿前往溪谷。</li>
+<li><b>防滑：</b>瀑布周邊岩石長青苔極滑，穿防滑鞋、不跨越護欄與警戒線。</li>
+<li><b>勿跳水、勿擅自戲水：</b>深潭水深與暗流不明，多數瀑布區禁止戲水，請遵守現場告示。</li>
+<li>溯溪行程需專業裝備、頭盔救生衣與經驗嚮導，並留意午後雷陣雨與溪水暴漲徵兆。</li>
+<li>出發前查詢步道開放與天氣，告知家人行程，帶走垃圾、不留痕跡。</li></ul></section>
+</main>
+<footer><p>⚠️ 免責聲明：本頁高度、座標與步道時間為約略／彙整參考，步道狀況與開放以管理單位公告為準；座標約略，請勿單靠本頁導航進入溪谷。地圖 © OpenStreetMap 貢獻者。非營利、僅供教育與資訊用途。</p></footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const FALLS=[{"id": "w01", "name": "十分瀑布", "county": "新北市平溪區", "region": "北", "lat": 25.05, "lng": 121.787, "height": 20, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "全年", "features": ["簾幕型", "觀瀑平台", "吊橋"], "notes": "台灣版尼加拉瀑布，寬約40公尺的簾幕型瀑布；平溪線火車順遊。"}, {"id": "w02", "name": "黃金瀑布", "county": "新北市瑞芳區", "region": "北", "lat": 25.11, "lng": 121.86, "height": 15, "difficulty": "輕鬆", "trailTime": "路旁即達", "season": "雨季", "features": ["金黃岩壁", "路旁景點"], "notes": "金瓜石金黃色岩壁與溪水，水量雨後最壯觀；路旁觀賞勿攀爬。"}, {"id": "w03", "name": "銀河洞瀑布", "county": "新北市新店區", "region": "北", "lat": 24.957, "lng": 121.588, "height": 20, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["岩洞", "廟宇", "森林步道"], "notes": "瀑布旁岩洞建有小廟，飛瀑如銀河；步道濕滑請穿防滑鞋。"}, {"id": "w04", "name": "烏來瀑布", "county": "新北市烏來區", "region": "北", "lat": 24.848, "lng": 121.55, "height": 80, "difficulty": "輕鬆", "trailTime": "老街步行約15分鐘", "season": "全年", "features": ["三層瀑布", "台車", "老街"], "notes": "高約80公尺三層瀑布，搭烏來台車、逛老街、泡溫泉一日遊。"}, {"id": "w05", "name": "內洞瀑布", "county": "新北市烏來區", "region": "北", "lat": 24.839, "lng": 121.537, "height": 30, "difficulty": "輕鬆", "trailTime": "步道約30分鐘", "season": "全年", "features": ["森林遊樂區", "三層瀑布", "負離子"], "notes": "內洞國家森林遊樂區內，觀瀑平台完善，適合親子。"}, {"id": "w06", "name": "滿月圓瀑布", "county": "新北市三峽區", "region": "北", "lat": 24.82, "lng": 121.45, "height": 20, "difficulty": "中等", "trailTime": "步道約50分鐘", "season": "雨季", "features": ["森林遊樂區", "溪流"], "notes": "滿月圓國家森林遊樂區，自導式步道林蔭濃密。"}, {"id": "w07", "name": "雲森瀑布", "county": "新北市三峽區", "region": "北", "lat": 24.83, "lng": 121.42, "height": 25, "difficulty": "中等", "trailTime": "步道約1小時", "season": "雨季", "features": ["森林", "溪谷"], "notes": "熊空一帶森林瀑布，步道原始，雨後泥濘請評估。"}, {"id": "w08", "name": "三貂嶺瀑布群", "county": "新北市平溪區", "region": "北", "lat": 25.06, "lng": 121.83, "height": 30, "difficulty": "中等", "trailTime": "步道約2小時", "season": "雨季", "features": ["瀑布群", "吊橋", "鐵道"], "notes": "合谷、摩天、枇杷洞三瀑串連，鄰近三貂嶺車站。"}, {"id": "w09", "name": "嶺腳瀑布", "county": "新北市平溪區", "region": "北", "lat": 25.03, "lng": 121.77, "height": 11, "difficulty": "輕鬆", "trailTime": "車站步行約10分鐘", "season": "全年", "features": ["簾幕型", "鐵道小站"], "notes": "嶺腳車站旁簾幕型瀑布，下方水潭勿戲水跳水。"}, {"id": "w10", "name": "青山瀑布", "county": "新北市石門區", "region": "北", "lat": 25.27, "lng": 121.59, "height": 30, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["森林步道", "溪流"], "notes": "老梅溪上游，步道沿溪而上，夏季清涼。"}, {"id": "w11", "name": "暖東峽谷瀑布", "county": "基隆市暖暖區", "region": "北", "lat": 25.1, "lng": 121.74, "height": 10, "difficulty": "中等", "trailTime": "步道約1小時", "season": "雨季", "features": ["峽谷", "滑瀑", "森林"], "notes": "暖東峽谷步道內的滑瀑與峽谷地形，雨後濕滑。"}, {"id": "w12", "name": "小烏來瀑布", "county": "桃園市復興區", "region": "北", "lat": 24.79, "lng": 121.37, "height": 50, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "全年", "features": ["天空步道", "天空繩橋"], "notes": "宇內溪三層瀑布，天空步道懸空觀瀑；入園規定以園區公告為準。"}, {"id": "w13", "name": "老鷹溪瀑布", "county": "新竹縣尖石鄉", "region": "北", "lat": 24.68, "lng": 121.24, "height": 15, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["原住民部落", "溪谷"], "notes": "玉峰部落老鷹溪步道終點，溪水清澈、勿跳水。"}, {"id": "w14", "name": "青蛙石瀑布", "county": "新竹縣尖石鄉", "region": "北", "lat": 24.7, "lng": 121.2, "height": 20, "difficulty": "輕鬆", "trailTime": "步道約15分鐘", "season": "全年", "features": ["天空步道", "巨石"], "notes": "那羅溪畔青蛙石與瀑布，天空步道需依園區規定入場。"}, {"id": "w15", "name": "馬里光瀑布", "county": "新竹縣尖石鄉", "region": "北", "lat": 24.63, "lng": 121.28, "height": 30, "difficulty": "中等", "trailTime": "步道約1小時", "season": "雨季", "features": ["深山", "溪谷"], "notes": "秀巒一帶深山瀑布，路況較原始，建議結伴。"}, {"id": "w16", "name": "神仙谷瀑布", "county": "苗栗縣南庄鄉", "region": "中", "lat": 24.55, "lng": 121.02, "height": 20, "difficulty": "輕鬆", "trailTime": "步道約15分鐘", "season": "全年", "features": ["峽谷", "吊橋", "電影場景"], "notes": "鹿場溪峽谷與吊橋，電影賽德克巴萊取景地之一。"}, {"id": "w17", "name": "觀霧瀑布", "county": "苗栗縣泰安鄉", "region": "中", "lat": 24.5, "lng": 121.11, "height": 30, "difficulty": "中等", "trailTime": "步道約1.5小時", "season": "雨季", "features": ["國家森林遊樂區", "雲霧"], "notes": "觀霧國家森林遊樂區瀑布步道，雲霧繚繞。"}, {"id": "w18", "name": "水雲瀑布", "county": "苗栗縣泰安鄉", "region": "中", "lat": 24.47, "lng": 120.94, "height": 25, "difficulty": "中等", "trailTime": "步道約1小時", "season": "雨季", "features": ["虎山登山口", "溪谷"], "notes": "水雲吊橋旁，虎山登山順訪；溪谷勿戲水。"}, {"id": "w19", "name": "龍谷瀑布", "county": "臺中市和平區", "region": "中", "lat": 24.2, "lng": 121.01, "height": 30, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "全年", "features": ["谷關", "溫泉鄉"], "notes": "谷關溫泉鄉旁瀑布，開放狀況以管理單位公告為準。"}, {"id": "w20", "name": "彩蝶瀑布", "county": "南投縣埔里鎮", "region": "中", "lat": 23.98, "lng": 120.99, "height": 20, "difficulty": "輕鬆", "trailTime": "步道約15分鐘", "season": "雨季", "features": ["親子", "溪流"], "notes": "埔里近郊輕鬆瀑布，夏季戲水人潮多、注意安全。"}, {"id": "w21", "name": "夢谷瀑布", "county": "南投縣仁愛鄉", "region": "中", "lat": 23.99, "lng": 121.0, "height": 30, "difficulty": "中等", "trailTime": "步道約30分鐘", "season": "雨季", "features": ["溪谷", "岩壁"], "notes": "南山溪畔瀑布，岩壁壯觀；雨後水勢強勿靠近。"}, {"id": "w22", "name": "帖比倫瀑布", "county": "南投縣仁愛鄉", "region": "中", "lat": 24.16, "lng": 121.16, "height": 50, "difficulty": "挑戰", "trailTime": "步道約1.5小時", "season": "雨季", "features": ["峽谷", "紅葉", "深山"], "notes": "北港溪上游峽谷瀑布，秋冬紅葉季聞名，路況陡峭。"}, {"id": "w23", "name": "瑞龍瀑布", "county": "南投縣竹山鎮", "region": "中", "lat": 23.72, "lng": 120.71, "height": 30, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "全年", "features": ["吊橋", "園區步道"], "notes": "竹山瑞龍園區，吊橋與觀瀑平台完善。"}, {"id": "w24", "name": "龍鳳瀑布", "county": "南投縣中寮鄉", "region": "中", "lat": 23.87, "lng": 120.78, "height": 40, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "雨季", "features": ["雙瀑", "森林"], "notes": "龍瀑與鳳瀑雙瀑並列，步道林蔭佳。"}, {"id": "w25", "name": "德興瀑布", "county": "南投縣鹿谷鄉", "region": "中", "lat": 23.73, "lng": 120.75, "height": 15, "difficulty": "輕鬆", "trailTime": "步道約10分鐘", "season": "全年", "features": ["茶鄉", "親子"], "notes": "小半天一帶輕鬆瀑布，結合孟宗竹林與茶園。"}, {"id": "w26", "name": "松瀧岩瀑布", "county": "南投縣竹山鎮（杉林溪）", "region": "中", "lat": 23.64, "lng": 120.79, "height": 38, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "全年", "features": ["岩洞", "森林遊樂區"], "notes": "杉林溪松瀧岩，水濂洞般岩壁步道可走入瀑布後方。"}, {"id": "w27", "name": "青龍瀑布", "county": "南投縣竹山鎮（杉林溪）", "region": "中", "lat": 23.63, "lng": 120.8, "height": 116, "difficulty": "中等", "trailTime": "步道約1小時", "season": "雨季", "features": ["高瀑", "森林遊樂區", "吊橋"], "notes": "杉林溪最高瀑布，落差約116公尺，雨季水勢磅礡。"}, {"id": "w28", "name": "雲龍瀑布", "county": "南投縣信義鄉（東埔）", "region": "中", "lat": 23.55, "lng": 120.97, "height": 50, "difficulty": "中等", "trailTime": "步道約1.5小時", "season": "雨季", "features": ["八通關古道", "吊橋"], "notes": "八通關古道雲龍吊橋旁，東埔溫泉順遊。"}, {"id": "w29", "name": "乙女瀑布", "county": "南投縣信義鄉（東埔）", "region": "中", "lat": 23.56, "lng": 120.96, "height": 30, "difficulty": "中等", "trailTime": "步道約2小時", "season": "雨季", "features": ["八通關古道", "峽谷"], "notes": "八通關古道沿線瀑布，步道有崩塌風險、以公告為準。"}, {"id": "w30", "name": "彩虹瀑布（東埔）", "county": "南投縣信義鄉", "region": "中", "lat": 23.56, "lng": 120.93, "height": 40, "difficulty": "中等", "trailTime": "步道約50分鐘", "season": "雨季", "features": ["彩虹", "溫泉鄉"], "notes": "東埔溫泉區後山瀑布，晴日水霧易見彩虹。"}, {"id": "w31", "name": "蓬萊瀑布", "county": "雲林縣古坑鄉（草嶺）", "region": "中", "lat": 23.6, "lng": 120.69, "height": 50, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["草嶺", "峽谷"], "notes": "草嶺風景區代表瀑布，雨季水量最壯觀。"}, {"id": "w32", "name": "竹坑溪瀑布（龍宮瀑布）", "county": "嘉義縣梅山鄉", "region": "中", "lat": 23.55, "lng": 120.68, "height": 30, "difficulty": "中等", "trailTime": "步道約1.5小時", "season": "雨季", "features": ["吊橋", "峽谷", "水濂"], "notes": "竹坑溪步道終點龍宮瀑布，可走入水濂後方。"}, {"id": "w33", "name": "觀音瀑布", "county": "嘉義縣竹崎鄉", "region": "中", "lat": 23.53, "lng": 120.64, "height": 40, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["岩壁", "溪谷"], "notes": "溪心寮一帶瀑布，開放狀況以管理單位公告為準。"}, {"id": "w34", "name": "羅木斯瀑布", "county": "高雄市茂林區", "region": "南", "lat": 22.88, "lng": 120.68, "height": 30, "difficulty": "溯溪", "trailTime": "步道約1小時", "season": "雨季", "features": ["魯凱部落", "溪谷"], "notes": "茂林羅木斯溪步道終點，紫蝶幽谷季節順遊。"}, {"id": "w35", "name": "太古拉筏斯瀑布", "county": "高雄市茂林區", "region": "南", "lat": 22.91, "lng": 120.7, "height": 40, "difficulty": "溯溪", "trailTime": "溯溪約2小時", "season": "雨季", "features": ["溯溪", "深潭"], "notes": "茂林深山瀑布，需溯溪前往，務必評估水況與裝備。"}, {"id": "w36", "name": "排雲瀑布", "county": "高雄市茂林區", "region": "南", "lat": 22.89, "lng": 120.69, "height": 25, "difficulty": "中等", "trailTime": "步道約50分鐘", "season": "雨季", "features": ["部落", "溪谷"], "notes": "多納一帶瀑布，結合多納部落與溫泉（開放以公告為準）。"}, {"id": "w37", "name": "涼山瀑布", "county": "屏東縣瑪家鄉", "region": "南", "lat": 22.68, "lng": 120.66, "height": 30, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["三層瀑布", "森林"], "notes": "涼山遊憩區三層瀑布，第三層水勢最強、勿跳水。"}, {"id": "w38", "name": "大津瀑布", "county": "屏東縣高樹鄉", "region": "南", "lat": 22.88, "lng": 120.62, "height": 20, "difficulty": "中等", "trailTime": "步道約30分鐘", "season": "雨季", "features": ["溪谷", "森林"], "notes": "尾寮山登山口附近，夏季清涼。"}, {"id": "w39", "name": "神山瀑布", "county": "屏東縣霧台鄉", "region": "南", "lat": 22.76, "lng": 120.73, "height": 30, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["魯凱部落", "吊橋"], "notes": "霧台神山部落瀑布，結合岩板巷與愛玉。"}, {"id": "w40", "name": "卡悠峯瀑布", "county": "屏東縣獅子鄉", "region": "南", "lat": 22.24, "lng": 120.72, "height": 40, "difficulty": "中等", "trailTime": "步道約30分鐘", "season": "雨季", "features": ["南迴", "溪谷"], "notes": "南迴公路旁瀑布，雨季水量豐沛、步道濕滑。"}, {"id": "w41", "name": "雙流瀑布", "county": "屏東縣獅子鄉", "region": "南", "lat": 22.2, "lng": 120.8, "height": 25, "difficulty": "輕鬆", "trailTime": "步道約40分鐘", "season": "全年", "features": ["國家森林遊樂區", "親子"], "notes": "雙流國家森林遊樂區，步道平緩適合親子。"}, {"id": "w42", "name": "茄苳瀑布", "county": "屏東縣滿州鄉", "region": "南", "lat": 21.99, "lng": 120.86, "height": 30, "difficulty": "中等", "trailTime": "步道約50分鐘", "season": "雨季", "features": ["恆春半島", "森林"], "notes": "滿州山區瀑布，結合港口溪與佳樂水行程。"}, {"id": "w43", "name": "白玉瀑布", "county": "臺東縣卑南鄉（知本）", "region": "東", "lat": 22.7, "lng": 121.0, "height": 30, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "全年", "features": ["溫泉鄉", "森林"], "notes": "知本溫泉區旁瀑布，泡湯順遊。"}, {"id": "w44", "name": "紅葉瀑布（臺東）", "county": "臺東縣延平鄉", "region": "東", "lat": 22.88, "lng": 121.08, "height": 25, "difficulty": "中等", "trailTime": "步道約40分鐘", "season": "雨季", "features": ["布農部落", "溪谷"], "notes": "紅葉部落附近瀑布，路況請先確認。"}, {"id": "w45", "name": "翡翠谷瀑布", "county": "花蓮縣秀林鄉", "region": "東", "lat": 24.03, "lng": 121.58, "height": 20, "difficulty": "中等", "trailTime": "步道約30分鐘", "season": "夏季", "features": ["水簾", "隧道", "溪谷"], "notes": "慕谷慕魚一帶，穿越隧道抵達水簾瀑布；入山規定以公告為準。"}, {"id": "w46", "name": "白楊瀑布", "county": "花蓮縣秀林鄉（太魯閣）", "region": "東", "lat": 24.18, "lng": 121.49, "height": 40, "difficulty": "輕鬆", "trailTime": "步道約1小時", "season": "全年", "features": ["太魯閣", "隧道", "水濂洞"], "notes": "白楊步道終點，水濂洞需雨衣；步道開放以太管處公告為準。"}, {"id": "w47", "name": "長春祠瀑布", "county": "花蓮縣秀林鄉（太魯閣）", "region": "東", "lat": 24.16, "lng": 121.62, "height": 30, "difficulty": "輕鬆", "trailTime": "步道約15分鐘", "season": "全年", "features": ["太魯閣", "廟宇"], "notes": "長春祠旁飛瀑，太魯閣經典地標。"}, {"id": "w48", "name": "銀帶瀑布", "county": "花蓮縣卓溪鄉（瓦拉米）", "region": "東", "lat": 23.34, "lng": 121.22, "height": 40, "difficulty": "中等", "trailTime": "步道約2.5小時", "season": "雨季", "features": ["瓦拉米步道", "吊橋"], "notes": "瓦拉米步道沿線瀑布，需依玉山國家公園規定。"}, {"id": "w49", "name": "瓦拉米瀑布", "county": "花蓮縣卓溪鄉", "region": "東", "lat": 23.33, "lng": 121.2, "height": 30, "difficulty": "中等", "trailTime": "步道約3小時", "season": "雨季", "features": ["八通關古道東段", "森林"], "notes": "瓦拉米步道深處瀑布，入園與住宿規定以公告為準。"}, {"id": "w50", "name": "南安瀑布", "county": "花蓮縣卓溪鄉", "region": "東", "lat": 23.28, "lng": 121.26, "height": 50, "difficulty": "輕鬆", "trailTime": "路旁即達", "season": "全年", "features": ["路旁景點", "稻田"], "notes": "玉里南安路旁瀑布，結合南安稻田與玉富自行車道。"}, {"id": "w51", "name": "五峰旗瀑布", "county": "宜蘭縣礁溪鄉", "region": "北", "lat": 24.83, "lng": 121.78, "height": 30, "difficulty": "輕鬆", "trailTime": "步道約20分鐘", "season": "全年", "features": ["三層瀑布", "溫泉鄉"], "notes": "礁溪五峰旗三層瀑布，泡湯順遊、親子友善。"}, {"id": "w52", "name": "猴洞坑瀑布", "county": "宜蘭縣礁溪鄉", "region": "北", "lat": 24.83, "lng": 121.81, "height": 20, "difficulty": "中等", "trailTime": "步道約30分鐘", "season": "雨季", "features": ["溪谷", "森林"], "notes": "礁溪近郊瀑布，步道濕滑請防滑。"}, {"id": "w53", "name": "新寮瀑布", "county": "宜蘭縣冬山鄉", "region": "北", "lat": 24.62, "lng": 121.78, "height": 30, "difficulty": "輕鬆", "trailTime": "步道約30分鐘", "season": "全年", "features": ["森林步道", "親子"], "notes": "冬山新寮瀑布步道，林務單位維護、步道完善。"}, {"id": "w54", "name": "九寮溪瀑布", "county": "宜蘭縣大同鄉", "region": "北", "lat": 24.64, "lng": 121.54, "height": 25, "difficulty": "中等", "trailTime": "步道約1.5小時", "season": "雨季", "features": ["泰雅部落", "溪谷"], "notes": "九寮溪自然步道終點戈霸瀑布，溪水清澈。"}];
+const FAV_KEY="tw-waterfalls-favs",VIS_KEY="tw-waterfalls-visited";
+const state={difficulty:"全部",region:"全部",season:"全部",q:"",sort:"default",list:"all",selectedId:null};
+let map=null,markerLayer=null;
+function loadSet(key){try{return new Set(JSON.parse(localStorage.getItem(key)||"[]"));}catch(e){return new Set();}}
+function saveSet(key,set){try{localStorage.setItem(key,JSON.stringify([...set]));}catch(e){}}
+let favs=loadSet(FAV_KEY),visited=loadSet(VIS_KEY);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function diffClass(d){return d==="輕鬆"?"easy":d==="中等"?"mid":"hard";}
+function filterFalls(c){
+  c=c||state;const q=(c.q||"").trim().toLowerCase();
+  let out=FALLS.filter(f=>(!c.difficulty||c.difficulty==="全部"||f.difficulty===c.difficulty)
+    &&(!c.region||c.region==="全部"||f.region===c.region)
+    &&(!c.season||c.season==="全部"||f.season===c.season||f.season==="全年")
+    &&(!q||(f.name+f.county+f.difficulty+f.features.join("")+f.notes).toLowerCase().includes(q)));
+  if(c.list==="fav")out=out.filter(f=>favs.has(f.id));
+  if(c.list==="visited")out=out.filter(f=>visited.has(f.id));
+  if(c.list==="todo")out=out.filter(f=>favs.has(f.id)&&!visited.has(f.id));
+  if(c.sort==="height")out=[...out].sort((a,b)=>b.height-a.height);
+  if(c.sort==="name")out=[...out].sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"));
+  return out;
+}
+function toggleFav(id){if(favs.has(id))favs.delete(id);else favs.add(id);saveSet(FAV_KEY,favs);render();return favs.has(id);}
+function toggleVisited(id){if(visited.has(id))visited.delete(id);else visited.add(id);saveSet(VIS_KEY,visited);render();return visited.has(id);}
+function cardHTML(f){
+  return '<article class="card" data-fall="'+f.id+'"><h3 data-open="'+f.id+'">💧 '+esc(f.name)+'</h3>'
+  +'<span class="badge '+diffClass(f.difficulty)+'">'+esc(f.difficulty)+'</span><span class="badge">'+esc(f.region)+'部</span><span class="badge">最佳：'+esc(f.season)+'</span>'
+  +'<div class="height">約 '+f.height+' m <span class="meta">落差（約略）</span></div>'
+  +'<p class="meta">📍 '+esc(f.county)+'｜🥾 '+esc(f.trailTime)+'<br>特色：'+esc(f.features.join("、"))+'</p><p>'+esc(f.notes)+'</p>'
+  +'<button data-fav="'+f.id+'" class="'+(favs.has(f.id)?"on":"ghost")+'">'+(favs.has(f.id)?"⭐ 已收藏":"☆ 收藏")+'</button>'
+  +'<button data-vis="'+f.id+'" class="'+(visited.has(f.id)?"on":"ghost")+'">'+(visited.has(f.id)?"✅ 已造訪":"造訪打卡")+'</button></article>';
+}
+function render(){
+  const list=filterFalls();
+  document.getElementById("resultCount").textContent="共 "+list.length+" 座瀑布（高度與座標為約略值）";
+  document.getElementById("list").innerHTML=list.length?list.map(cardHTML).join(""):'<p>找不到符合條件的瀑布，請調整篩選（收藏清單為空時先點 ☆ 收藏）。</p>';
+  document.getElementById("statFav").textContent=favs.size;
+  document.getElementById("statVisited").textContent=visited.size;
+  document.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",()=>toggleFav(b.getAttribute("data-fav"))));
+  document.querySelectorAll("[data-vis]").forEach(b=>b.addEventListener("click",()=>toggleVisited(b.getAttribute("data-vis"))));
+  document.querySelectorAll("[data-open]").forEach(h=>h.addEventListener("click",()=>selectFall(h.getAttribute("data-open"))));
+  syncMarkers(list);
+}
+function syncMarkers(list){
+  if(!map||!markerLayer)return;markerLayer.clearLayers();
+  list.forEach(f=>{const m=L.marker([f.lat,f.lng]).addTo(markerLayer);
+    m.bindPopup("<b>"+esc(f.name)+"</b><br>約 "+f.height+" m｜"+esc(f.difficulty));
+    m.on("click",()=>selectFall(f.id));});
+}
+function selectFall(id){
+  const f=FALLS.find(x=>x.id===id);if(!f)return null;state.selectedId=id;
+  const d=document.getElementById("detail");d.className="panel show";
+  d.innerHTML="<h2>💧 "+esc(f.name)+"</h2><p><span class='badge "+diffClass(f.difficulty)+"'>"+esc(f.difficulty)+"</span><span class='badge'>最佳季節："+esc(f.season)+"</span></p>"
+  +"<p>📍 "+esc(f.county)+"（約 "+f.lat+", "+f.lng+"，座標約略）</p>"
+  +"<p>落差約 <b>"+f.height+" 公尺</b>（約略）｜步道時間："+esc(f.trailTime)+"｜特色："+esc(f.features.join("、"))+"</p>"
+  +"<p>"+esc(f.notes)+"</p><p class='meta'>⚠️ 雨後勿近、岩石防滑、勿跳水；步道狀況以管理單位公告為準。</p>"
+  +'<button data-fav="'+f.id+'" class="'+(favs.has(f.id)?"on":"ghost")+'">'+(favs.has(f.id)?"⭐ 已收藏":"☆ 收藏")+'</button>'
+  +'<button data-vis="'+f.id+'" class="'+(visited.has(f.id)?"on":"ghost")+'">'+(visited.has(f.id)?"✅ 已造訪":"造訪打卡")+'</button>';
+  d.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",()=>{toggleFav(id);selectFall(id);}));
+  d.querySelectorAll("[data-vis]").forEach(b=>b.addEventListener("click",()=>{toggleVisited(id);selectFall(id);}));
+  if(d.scrollIntoView)d.scrollIntoView({behavior:"smooth",block:"nearest"});
+  return f;
+}
+function initMap(){
+  const el=document.getElementById("map");
+  if(typeof L==="undefined"){el.textContent="🗺️ 地圖載入失敗（Leaflet CDN 無法連線），仍可使用下方清單與篩選功能。";return;}
+  try{el.textContent="";map=L.map("map").setView([23.8,121.0],7);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap 貢獻者",maxZoom:18}).addTo(map);
+    markerLayer=L.layerGroup().addTo(map);syncMarkers(filterFalls());
+  }catch(e){el.textContent="🗺️ 地圖載入失敗，仍可使用下方清單與篩選功能。";}
+}
+function init(){
+  document.getElementById("statTotal").textContent=FALLS.length;
+  document.getElementById("statTall").textContent=Math.max(...FALLS.map(f=>f.height))+" m";
+  const bind=(id,key,ev)=>document.getElementById(id).addEventListener(ev||"change",e=>{state[key]=e.target.value;render();});
+  bind("diffFilter","difficulty");bind("regionFilter","region");bind("seasonFilter","season");
+  bind("sortSelect","sort");bind("listFilter","list");bind("searchInput","q","input");
+  initMap();render();
+}
+window.__app={falls:FALLS,state,filterFalls,selectFall,toggleFav,toggleVisited,render,
+  get favs(){return favs;},get visited(){return visited;}};
+init();
+</script></body></html>
